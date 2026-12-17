@@ -1,0 +1,283 @@
+{
+  "entities": {
+    "BorrowPosition": {
+      "title": "BorrowPosition",
+      "description": "A Bitcoin-collateralized borrowing position tracked for margin calls and liquidation alerts.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "protocol": {
+          "type": "string",
+          "enum": ["aave_v3", "morpho", "compound_v3", "ledn", "coinbase", "strike", "custom"]
+        },
+        "network": {
+          "type": "string",
+          "enum": ["ethereum", "arbitrum", "base", "polygon", "bitcoin", "cefi"]
+        },
+        "walletAddress": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "collateralBtc": {
+          "type": "number"
+        },
+        "borrowedUsd": {
+          "type": "number"
+        },
+        "liquidationLtvPct": {
+          "type": "number"
+        },
+        "marginCallLtvPct": {
+          "type": "number"
+        },
+        "alertBufferPct": {
+          "type": "number"
+        },
+        "borrowApyPct": {
+          "type": "number"
+        },
+        "alertsEnabled": {
+          "type": "boolean"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["manual", "wallet_sync"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "protocol",
+        "network",
+        "walletAddress",
+        "collateralBtc",
+        "borrowedUsd",
+        "liquidationLtvPct",
+        "marginCallLtvPct",
+        "alertBufferPct",
+        "borrowApyPct",
+        "alertsEnabled",
+        "source",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WatchedWallet": {
+      "title": "WatchedWallet",
+      "description": "An on-chain EVM or Bitcoin wallet address monitored automatically for collateral and borrowing health.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "address": {
+          "type": "string",
+          "minLength": 26,
+          "maxLength": 100,
+          "pattern": "^(0x[a-fA-F0-9]{40}|bc1[a-zA-HJ-NP-Z0-9]{25,62}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$"
+        },
+        "network": {
+          "type": "string",
+          "enum": ["ethereum", "arbitrum", "base", "polygon", "bitcoin"]
+        },
+        "autoSync": {
+          "type": "boolean"
+        },
+        "lastCollateralBtc": {
+          "type": "number"
+        },
+        "lastDebtUsd": {
+          "type": "number"
+        },
+        "lastHealthFactor": {
+          "type": "number"
+        },
+        "lastLiquidationLtvPct": {
+          "type": "number"
+        },
+        "lastSyncedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "label",
+        "address",
+        "network",
+        "autoSync",
+        "lastCollateralBtc",
+        "lastDebtUsd",
+        "lastHealthFactor",
+        "lastLiquidationLtvPct",
+        "lastSyncedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AlertConfig": {
+      "title": "AlertConfig",
+      "description": "Private user configuration for Telegram and email liquidation alerts.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "telegramEnabled": {
+          "type": "boolean"
+        },
+        "telegramChatId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "emailEnabled": {
+          "type": "boolean"
+        },
+        "emailAddress": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "globalBufferPct": {
+          "type": "number"
+        },
+        "cooldownMinutes": {
+          "type": "number"
+        },
+        "autoNotifyOnBreach": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "telegramEnabled",
+        "telegramChatId",
+        "emailEnabled",
+        "emailAddress",
+        "globalBufferPct",
+        "cooldownMinutes",
+        "autoNotifyOnBreach",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AlertLog": {
+      "title": "AlertLog",
+      "description": "Immutable record of a dispatched margin call or liquidation alert.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "positionName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["warning", "margin_call", "liquidated", "test"]
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["telegram", "email", "both"]
+        },
+        "deliveryMode": {
+          "type": "string",
+          "enum": ["live", "simulated", "failed"]
+        },
+        "btcPriceUsd": {
+          "type": "number"
+        },
+        "liquidationPriceUsd": {
+          "type": "number"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "positionName",
+        "severity",
+        "channel",
+        "deliveryMode",
+        "btcPriceUsd",
+        "liquidationPriceUsd",
+        "message",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/positions/{positionId}": {
+      "schema": { "$ref": "#/entities/BorrowPosition" },
+      "description": "User-owned Bitcoin borrowing positions monitored for liquidation and margin calls."
+    },
+    "/users/{userId}/wallets/{walletId}": {
+      "schema": { "$ref": "#/entities/WatchedWallet" },
+      "description": "User-owned watched EVM and Bitcoin wallet addresses."
+    },
+    "/users/{userId}/alertConfig/{configId}": {
+      "schema": { "$ref": "#/entities/AlertConfig" },
+      "description": "User-owned private Telegram and email notification preferences (PII isolated to owner)."
+    },
+    "/users/{userId}/alertLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AlertLog" },
+      "description": "Append-only user-owned history of dispatched margin call alerts."
+    }
+  }
+}

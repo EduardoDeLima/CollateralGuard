@@ -1,0 +1,261 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidProtocol(val) {
+      return val in ['aave_v3', 'morpho', 'compound_v3', 'ledn', 'coinbase', 'strike', 'custom'];
+    }
+
+    function isValidPositionNetwork(val) {
+      return val in ['ethereum', 'arbitrum', 'base', 'polygon', 'bitcoin', 'cefi'];
+    }
+
+    function isValidWalletNetwork(val) {
+      return val in ['ethereum', 'arbitrum', 'base', 'polygon', 'bitcoin'];
+    }
+
+    function isValidWalletAddress(val) {
+      return val is string
+        && val.size() >= 26
+        && val.size() <= 100
+        && val.matches('^(0x[a-fA-F0-9]{40}|bc1[a-zA-HJ-NP-Z0-9]{25,62}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$');
+    }
+
+    // --- Validation Blueprints ---
+    function isValidBorrowPosition(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'protocol', 'network', 'walletAddress',
+          'collateralBtc', 'borrowedUsd', 'liquidationLtvPct', 'marginCallLtvPct',
+          'alertBufferPct', 'borrowApyPct', 'alertsEnabled', 'source',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'protocol', 'network', 'walletAddress',
+          'collateralBtc', 'borrowedUsd', 'liquidationLtvPct', 'marginCallLtvPct',
+          'alertBufferPct', 'borrowApyPct', 'alertsEnabled', 'source',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.protocol is string && isValidProtocol(data.protocol)
+        && data.network is string && isValidPositionNetwork(data.network)
+        && data.walletAddress is string && data.walletAddress.size() <= 100
+        && (data.walletAddress.size() == 0 || isValidWalletAddress(data.walletAddress))
+        && data.collateralBtc is number && data.collateralBtc > 0 && data.collateralBtc <= 1000000
+        && data.borrowedUsd is number && data.borrowedUsd >= 0 && data.borrowedUsd <= 10000000000
+        && data.liquidationLtvPct is number && data.liquidationLtvPct > 1 && data.liquidationLtvPct <= 99.5
+        && data.marginCallLtvPct is number && data.marginCallLtvPct > 1 && data.marginCallLtvPct <= data.liquidationLtvPct
+        && data.alertBufferPct is number && data.alertBufferPct >= 0 && data.alertBufferPct <= 50
+        && data.borrowApyPct is number && data.borrowApyPct >= 0 && data.borrowApyPct <= 200
+        && data.alertsEnabled is bool
+        && data.source is string && data.source in ['manual', 'wallet_sync']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWatchedWallet(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'label', 'address', 'network', 'autoSync',
+          'lastCollateralBtc', 'lastDebtUsd', 'lastHealthFactor',
+          'lastLiquidationLtvPct', 'lastSyncedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'label', 'address', 'network', 'autoSync',
+          'lastCollateralBtc', 'lastDebtUsd', 'lastHealthFactor',
+          'lastLiquidationLtvPct', 'lastSyncedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 60
+        && isValidWalletAddress(data.address)
+        && data.network is string && isValidWalletNetwork(data.network)
+        && data.autoSync is bool
+        && data.lastCollateralBtc is number && data.lastCollateralBtc >= 0 && data.lastCollateralBtc <= 1000000
+        && data.lastDebtUsd is number && data.lastDebtUsd >= 0 && data.lastDebtUsd <= 10000000000
+        && data.lastHealthFactor is number && data.lastHealthFactor >= 0 && data.lastHealthFactor <= 1000000
+        && data.lastLiquidationLtvPct is number && data.lastLiquidationLtvPct >= 0 && data.lastLiquidationLtvPct <= 100
+        && data.lastSyncedAt is string && data.lastSyncedAt.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlertConfig(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'telegramEnabled', 'telegramChatId', 'emailEnabled',
+          'emailAddress', 'globalBufferPct', 'cooldownMinutes',
+          'autoNotifyOnBreach', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'telegramEnabled', 'telegramChatId', 'emailEnabled',
+          'emailAddress', 'globalBufferPct', 'cooldownMinutes',
+          'autoNotifyOnBreach', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.telegramEnabled is bool
+        && data.telegramChatId is string && data.telegramChatId.size() <= 64
+        && (data.telegramChatId.size() == 0 || data.telegramChatId.matches('^(@[a-zA-Z0-9_]{3,60}|-?[0-9]{4,20})$'))
+        && data.emailEnabled is bool
+        && data.emailAddress is string && data.emailAddress.size() <= 120
+        && (data.emailAddress.size() == 0 || data.emailAddress.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$'))
+        && data.globalBufferPct is number && data.globalBufferPct >= 1 && data.globalBufferPct <= 50
+        && data.cooldownMinutes is number && data.cooldownMinutes >= 1 && data.cooldownMinutes <= 1440
+        && data.autoNotifyOnBreach is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlertLog(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'positionName', 'severity', 'channel', 'deliveryMode',
+          'btcPriceUsd', 'liquidationPriceUsd', 'message', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'positionName', 'severity', 'channel', 'deliveryMode',
+          'btcPriceUsd', 'liquidationPriceUsd', 'message', 'createdAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.positionName is string && data.positionName.size() >= 1 && data.positionName.size() <= 80
+        && data.severity is string && data.severity in ['warning', 'margin_call', 'liquidated', 'test']
+        && data.channel is string && data.channel in ['telegram', 'email', 'both']
+        && data.deliveryMode is string && data.deliveryMode in ['live', 'simulated', 'failed']
+        && data.btcPriceUsd is number && data.btcPriceUsd > 0 && data.btcPriceUsd <= 100000000
+        && data.liquidationPriceUsd is number && data.liquidationPriceUsd >= 0 && data.liquidationPriceUsd <= 100000000
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 600
+        && data.createdAt is timestamp;
+    }
+
+    // --- User-Scoped Collections ---
+    match /users/{userId} {
+      // Positions subcollection
+      match /positions/{positionId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(positionId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(positionId)
+          && isValidBorrowPosition(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(positionId)
+          && isValidBorrowPosition(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit Position Terms
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'protocol', 'network', 'walletAddress',
+              'collateralBtc', 'borrowedUsd', 'liquidationLtvPct',
+              'marginCallLtvPct', 'alertBufferPct', 'borrowApyPct',
+              'alertsEnabled', 'source', 'updatedAt'
+            ])
+            ||
+            // Action: Toggle Alerts
+            incoming().diff(existing()).affectedKeys().hasOnly(['alertsEnabled', 'updatedAt'])
+          );
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(positionId);
+      }
+
+      // Watched Wallets subcollection
+      match /wallets/{walletId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(walletId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(walletId)
+          && isValidWatchedWallet(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(walletId)
+          && isValidWatchedWallet(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().address == existing().address
+          && incoming().network == existing().network
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Refresh On-Chain Sync Snapshot
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastCollateralBtc', 'lastDebtUsd', 'lastHealthFactor',
+              'lastLiquidationLtvPct', 'lastSyncedAt', 'updatedAt'
+            ])
+            ||
+            // Action: Update Label or AutoSync Setting
+            incoming().diff(existing()).affectedKeys().hasOnly(['label', 'autoSync', 'updatedAt'])
+          );
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(walletId);
+      }
+
+      // Private Alert Configuration (PII Isolated)
+      match /alertConfig/{configId} {
+        allow get: if isOwner(userId) && isValidId(userId) && configId == 'settings';
+        allow list: if false;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && configId == 'settings'
+          && isValidAlertConfig(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && configId == 'settings'
+          && isValidAlertConfig(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'telegramEnabled', 'telegramChatId', 'emailEnabled',
+            'emailAddress', 'globalBufferPct', 'cooldownMinutes',
+            'autoNotifyOnBreach', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && configId == 'settings';
+      }
+
+      // Append-Only Alert Dispatch Logs
+      match /alertLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(logId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(logId)
+          && isValidAlertLog(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(logId);
+      }
+    }
+  }
+}

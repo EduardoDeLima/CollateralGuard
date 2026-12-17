@@ -1,0 +1,6 @@
+{
+  "name": "CollateralGuard",
+  "description": "Bitcoin-backed borrowing monitor that calculates exact margin call and liquidation prices against live BTC spot rates, tracks on-chain DeFi and Bitcoin wallet addresses, and delivers Telegram and email alerts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
